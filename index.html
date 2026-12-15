@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>食事・運動 バランスチェック</title>
+  <!-- スタイルシート（サクラエディタで編集可能） -->
+  <link rel="stylesheet" href="./healthcare-style/style.css">
+  <!-- 設定ファイル（プリセットや基準値をサクラエディタで編集可能） -->
+  <script defer src="./healthcare-config.js"></script>
+  <!-- アプリ本体JS（healthcare/js フォルダとは分離して混同を防止） -->
+  <script defer src="./healthcare-app-js/storage.js"></script>
+  <script defer src="./healthcare-app-js/nutrition.js"></script>
+  <script defer src="./healthcare-app-js/charts.js"></script>
+  <script defer src="./healthcare-app-js/app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-area">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21s-7-4.35-9-9.5C1.5 7.5 4.5 4 8.2 4c2 0 3.3 1.1 3.8 2 .5-.9 1.8-2 3.8-2C19.5 4 22.5 7.5 21 11.5 19 16.65 12 21 12 21z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 id="appTitle" class="brand-title">食事・運動 バランスチェック</h1>
+          <p id="appSubtitle" class="brand-subtitle">ローカル完結・毎日の栄養と消費カロリーをわかりやすく管理</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <label class="date-picker-pill" title="確認・記録する基準日">
+          <span>対象日</span>
+          <input type="date" id="selectedDateInput">
+        </label>
+        <button type="button" id="todayBtn" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.92);">今日</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="main-nav" aria-label="メインメニュー">
+    <div class="nav-inner">
+      <button type="button" class="nav-tab is-active" data-tab-target="dashboard">ダッシュボード</button>
+      <button type="button" class="nav-tab" data-tab-target="meals">食事記録・アドバイス</button>
+      <button type="button" class="nav-tab" data-tab-target="exercise">運動記録・消費</button>
+      <button type="button" class="nav-tab" data-tab-target="body">体型サポート（A/B）</button>
+      <button type="button" class="nav-tab" data-tab-target="data">データ管理（JSON/CSV）</button>
+    </div>
+  </nav>
+
+  <main class="app-main">
+    <!-- ================================================================ -->
+    <!-- 1. ダッシュボード -->
+    <!-- ================================================================ -->
+    <section id="panel-dashboard" class="tab-panel is-active">
+      <div class="balance-hero">
+        <div class="balance-hero-top">
+          <div class="score-ring-box">
+            <div class="score-badge">
+              <span id="dashScoreNum" class="score-num">0</span>
+              <span class="score-unit">点</span>
+            </div>
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:17px;"><span id="dashSelectedDateLabel"></span> のバランス評価</strong>
+                <span id="dashBalanceBadge" class="badge badge-ok">良好</span>
+                <span id="dashTargetSourceBadge" class="badge badge-info">基準連動</span>
+              </div>
+              <div id="dashBalanceSummaryText" class="card-subtitle" style="font-size:13px;margin-top:4px;"></div>
+            </div>
+          </div>
+
+          <div class="btn-group">
+            <button type="button" class="btn btn-primary" data-tab-target="meals">＋ 食事を記録</button>
+            <button type="button" class="btn btn-accent" data-tab-target="exercise">＋ 運動を記録</button>
+          </div>
+        </div>
+
+        <div id="dashKpiGrid" class="grid-4"></div>
+
+        <div class="kpi-card" style="margin-top:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <span class="kpi-label" style="display:inline;margin-right:8px;">今日の運動消費カロリー</span>
+            <span id="dashExerciseSummary" style="font-size:14px;"></span>
+          </div>
+          <span id="dashBalanceLabel" style="font-size:12px;color:var(--text-muted);"></span>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">食事・運動 改善アドバイス</h2>
+              <p class="card-subtitle">カロリー・塩分・油（脂質）・糖（糖質）と運動量から自動判定</p>
+            </div>
+          </div>
+          <div id="dashAdviceList" class="advice-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">クイックナビ・目標ガイド</h2>
+              <p class="card-subtitle">目的やライフスタイルに合わせて基準を調整できます</p>
+            </div>
+          </div>
+          <div class="advice-list">
+            <div class="advice-item is-ok">
+              <div class="advice-item-title">A：理想体重・BMI目安を確認する</div>
+              <div>性別・年齢・身長から標準体重や健康維持レンジをチェックできます。</div>
+            </div>
+            <div class="advice-item">
+              <div class="advice-item-title">B：目標体型プランで1日目安を切り替える</div>
+              <div>減量・引き締め・筋力アップ・維持を選ぶと、ダッシュボードの目標ラインも連動します。</div>
+            </div>
+          </div>
+          <div class="btn-group" style="margin-top:12px;">
+            <button type="button" class="btn btn-outline" data-tab-target="body">体型サポート（A/B）を開く</button>
+            <button type="button" class="btn btn-outline" data-tab-target="data">バックアップ・サンプル管理</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">日・週・月・年 集計グラフ &amp; 一覧</h2>
+            <p class="card-subtitle">対象日を基準に期間を切り替えて摂取と消費を比較できます</p>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <div class="segmented" role="group" aria-label="集計期間">
+              <button type="button" data-dash-period="day">日</button>
+              <button type="button" class="is-active" data-dash-period="week">週</button>
+              <button type="button" data-dash-period="month">月</button>
+              <button type="button" data-dash-period="year">年</button>
+            </div>
+            <select id="dashboardMetricSelect" class="select" style="width:auto;">
+              <option value="calories">カロリー比較（摂取 vs 運動）</option>
+              <option value="salt">塩分 (g)</option>
+              <option value="fat">油［脂質］ (g)</option>
+              <option value="carbs">糖［糖質］ (g)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="chart-legend">
+          <span><span class="legend-dot" style="background:#c86d85;"></span>摂取 / 栄養値</span>
+          <span><span class="legend-dot" style="background:#e08a6d;"></span>運動消費 / 目標ガイド</span>
+        </div>
+        <div id="dashboardChartContainer" class="chart-container"></div>
+
+        <div id="dashAggSummary" style="display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin:12px 0;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;"></div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>期間 / 区分</th>
+                <th class="num">摂取カロリー</th>
+                <th class="num">塩分</th>
+                <th class="num">油（脂質）</th>
+                <th class="num">糖（糖質）</th>
+                <th class="num">運動消費（時間）</th>
+                <th class="num">実質収支</th>
+              </tr>
+            </thead>
+            <tbody id="dashboardPeriodTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- 2. 食事記録・栄養数値化・アドバイス -->
+    <!-- ================================================================ -->
+    <section id="panel-meals" class="tab-panel">
+      <div class="grid-sidebar">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">食事の記録・数値化</h2>
+              <p class="card-subtitle">写真プレビュー＋料理プリセット選択または手入力で記録</p>
+            </div>
+          </div>
+
+          <!-- 写真アップロード -->
+          <div class="form-field" style="margin-bottom:14px;">
+            <span class="form-label">食事写真（ローカルでリサイズ保存・外部送信なし）</span>
+            <div id="photoDropzone" class="photo-dropzone">
+              <div id="photoPlaceholderText">
+                <div style="font-weight:700;color:var(--primary);">クリックまたは画像をドラッグ＆ドロップ</div>
+                <div class="form-hint">JPG / PNG / WebP 対応（保存前に自動で軽量化されます）</div>
+              </div>
+              <div id="photoPreviewWrap" class="photo-preview-wrap" style="display:none;">
+                <img id="photoPreviewImg" class="photo-preview-img" alt="食事写真プレビュー">
+                <div style="margin-top:8px;">
+                  <button type="button" id="removePhotoBtn" class="btn btn-danger-outline btn-sm">写真を外す</button>
+                </div>
+              </div>
+              <input type="file" id="mealPhotoInput" accept="image/*" style="display:none;">
+            </div>
+          </div>
+
+          <!-- 料理プリセット -->
+          <div class="form-field" style="margin-bottom:14px;">
+            <span class="form-label">料理プリセットから自動数値化（複数品「＋合算」も可能）</span>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px;">
+              <select id="mealPresetCategory" class="select"></select>
+              <input type="text" id="mealPresetSearch" class="input" placeholder="料理名で絞り込み...">
+            </div>
+            <div id="mealPresetList" class="preset-list"></div>
+          </div>
+
+          <!-- 入力フォーム -->
+          <form id="mealForm">
+            <div class="form-grid">
+              <div class="form-field">
+                <label class="form-label" for="mealDateInput">日付</label>
+                <input type="date" id="mealDateInput" class="input" required>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="mealTypeSelect">食事区分</label>
+                <select id="mealTypeSelect" class="select">
+                  <option value="朝食">朝食</option>
+                  <option value="昼食" selected>昼食</option>
+                  <option value="夕食">夕食</option>
+                  <option value="間食">間食</option>
+                </select>
+              </div>
+              <div class="form-field full">
+                <label class="form-label" for="mealNameInput">料理名・メニュー</label>
+                <input type="text" id="mealNameInput" class="input" placeholder="例：焼き鮭定食、または手入力メニュー" required>
+              </div>
+
+              <div class="form-field full">
+                <span class="form-label">分量でかんたん補正（直前のセット値から調整）</span>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-outline btn-sm" data-portion-mult="0.5">半分 (×0.5)</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-portion-mult="0.8">少なめ (×0.8)</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-portion-mult="1.0">1人前 (×1.0)</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-portion-mult="1.3">大盛り (×1.3)</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-portion-mult="1.5">1.5人前 (×1.5)</button>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="mealCaloriesInput">カロリー (kcal)</label>
+                <input type="number" id="mealCaloriesInput" class="input" min="0" step="1" placeholder="例：580" required>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="mealSaltInput">塩分 (g)</label>
+                <input type="number" id="mealSaltInput" class="input" min="0" step="0.1" placeholder="例：2.5" required>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="mealFatInput">油［脂質］ (g)</label>
+                <input type="number" id="mealFatInput" class="input" min="0" step="0.1" placeholder="例：15.0" required>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="mealCarbsInput">糖［糖質］ (g)</label>
+                <input type="number" id="mealCarbsInput" class="input" min="0" step="0.1" placeholder="例：68.0" required>
+              </div>
+              <div class="form-field full">
+                <label class="form-label" for="mealMemoInput">メモ（任意）</label>
+                <input type="text" id="mealMemoInput" class="input" placeholder="例：スープは残した、野菜を先に食べた 等">
+              </div>
+            </div>
+
+            <div class="btn-group" style="margin-top:14px;">
+              <button type="submit" id="mealSubmitBtn" class="btn btn-primary">この食事を記録する</button>
+              <button type="button" id="cancelMealEditBtn" class="btn btn-outline" style="display:none;">編集をキャンセル</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">運動の過不足・バランスアドバイス</h2>
+                <p class="card-subtitle">目標消費カロリー・週間ペース・種目バランスから自動診断</p>
+              </div>
+              <span id="exerciseStatusBadge" class="badge badge-ok">適正</span>
+            </div>
+            <div class="kpi-card" style="margin-bottom:12px;">
+              <div class="kpi-label">
+                <span id="exerciseDayProgressLabel">今日の目標達成状況</span>
+                <span id="exerciseWeekSummaryLabel"></span>
+              </div>
+              <div class="progress-track">
+                <div id="exerciseProgressFill" class="progress-fill" style="width:0%;"></div>
+              </div>
+              <div id="exerciseDayDetailHint" class="kpi-sub"></div>
+            </div>
+            <div id="exerciseAdviceList" class="advice-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">今日の栄養アドバイス</h2>
+                <p class="card-subtitle">過多・不足・偏りに合わせた改善ポイント</p>
+              </div>
+            </div>
+            <div id="mealTabAdviceList" class="advice-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">食事の記録一覧</h2>
+              <select id="mealFilterSelect" class="select" style="width:auto;">
+                <option value="selectedDate">対象日の記録のみ</option>
+                <option value="all">すべての記録</option>
+              </select>
+            </div>
+            <div id="mealRecordList" class="record-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- 3. 運動記録・消費カロリー -->
+    <!-- ================================================================ -->
+    <section id="panel-exercise" class="tab-panel">
+      <div class="grid-sidebar">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">運動の記録・消費カロリー計算</h2>
+              <p class="card-subtitle">種目・時間・強度から現在の体重を使って自動計算します</p>
+            </div>
+          </div>
+
+          <form id="exerciseForm">
+            <div class="form-grid">
+              <div class="form-field">
+                <label class="form-label" for="exerciseDateInput">日付</label>
+                <input type="date" id="exerciseDateInput" class="input" required>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="exercisePresetSelect">運動種目</label>
+                <select id="exercisePresetSelect" class="select"></select>
+              </div>
+              <div class="form-field full">
+                <label class="form-label" for="exerciseNameInput">運動内容（自由に変更可能）</label>
+                <input type="text" id="exerciseNameInput" class="input" required>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="exerciseMinutesInput">時間 (分)</label>
+                <input type="number" id="exerciseMinutesInput" class="input" min="1" max="600" value="30" required>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="exerciseIntensitySelect">強度</label>
+                <select id="exerciseIntensitySelect" class="select"></select>
+              </div>
+              <div class="form-field full">
+                <label class="form-label" for="exerciseCaloriesInput">消費カロリー (kcal) ※自動計算・手動修正可</label>
+                <input type="number" id="exerciseCaloriesInput" class="input" min="0" step="1" required>
+              </div>
+              <div class="form-field full">
+                <label class="form-label" for="exerciseMemoInput">メモ（任意）</label>
+                <input type="text" id="exerciseMemoInput" class="input" placeholder="例：公園を2周、スクワット15回×3セット">
+              </div>
+            </div>
+
+            <div class="btn-group" style="margin-top:14px;">
+              <button type="submit" id="exerciseSubmitBtn" class="btn btn-accent">この運動を記録する</button>
+              <button type="button" id="cancelExerciseEditBtn" class="btn btn-outline" style="display:none;">編集をキャンセル</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">運動の過不足・バランスアドバイス</h2>
+                <p class="card-subtitle">目標消費カロリー・週間ペース・種目バランスから自動診断</p>
+              </div>
+              <span id="exerciseStatusBadge" class="badge badge-ok">適正</span>
+            </div>
+            <div class="kpi-card" style="margin-bottom:12px;">
+              <div class="kpi-label">
+                <span id="exerciseDayProgressLabel">今日の目標達成状況</span>
+                <span id="exerciseWeekSummaryLabel"></span>
+              </div>
+              <div class="progress-track">
+                <div id="exerciseProgressFill" class="progress-fill" style="width:0%;"></div>
+              </div>
+              <div id="exerciseDayDetailHint" class="kpi-sub"></div>
+            </div>
+            <div id="exerciseAdviceList" class="advice-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">運動消費カロリー集計</h2>
+                <p class="card-subtitle">日・週・月・年ごとの運動量を確認できます</p>
+              </div>
+              <div class="segmented" role="group" aria-label="運動集計期間">
+                <button type="button" data-ex-period="day">日</button>
+                <button type="button" class="is-active" data-ex-period="week">週</button>
+                <button type="button" data-ex-period="month">月</button>
+                <button type="button" data-ex-period="year">年</button>
+              </div>
+            </div>
+            <div id="exerciseChartContainer" class="chart-container"></div>
+            <div id="exerciseAggSummary" style="display:flex;flex-wrap:wrap;gap:16px;font-size:13px;margin-top:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">運動の記録一覧</h2>
+              <select id="exerciseFilterSelect" class="select" style="width:auto;">
+                <option value="selectedDate">対象日の記録のみ</option>
+                <option value="all">すべての記録</option>
+              </select>
+            </div>
+            <div id="exerciseRecordList" class="record-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- 4. 体型サポート（A・B 両対応） -->
+    <!-- ================================================================ -->
+    <section id="panel-body" class="tab-panel">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">基本プロフィール（A・B 共通）</h2>
+            <p class="card-subtitle">入力するとBMI・理想体重・目標プランと運動消費計算に即反映されます</p>
+          </div>
+          <div class="segmented" role="group" aria-label="体型サポートモード切替">
+            <button type="button" class="is-active" data-body-mode="A">A：理想体重・BMI目安</button>
+            <button type="button" data-body-mode="B">B：目標体型プラン</button>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="form-field">
+            <label class="form-label" for="profileGender">性別</label>
+            <select id="profileGender" class="select">
+              <option value="female">女性</option>
+              <option value="male">男性</option>
+              <option value="other">標準（中間目安）</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="profileAge">年齢</label>
+            <input type="number" id="profileAge" class="input" min="10" max="110">
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="profileHeight">身長 (cm)</label>
+            <input type="number" id="profileHeight" class="input" min="100" max="230" step="0.5">
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="profileWeight">現在の体重 (kg)</label>
+            <input type="number" id="profileWeight" class="input" min="25" max="200" step="0.1">
+          </div>
+          <div class="form-field full">
+            <label class="form-label" for="profileActivity">普段の活動レベル</label>
+            <select id="profileActivity" class="select">
+              <option value="low">低い（デスクワーク中心・外出少なめ）</option>
+              <option value="normal">ふつう（通勤・立ち仕事・軽い家事あり）</option>
+              <option value="high">高い（立ち仕事多め・定期的な運動習慣あり）</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- モードA：理想体重・BMI目安 -->
+      <div id="bodySupportModeA" class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">A：理想体重・BMI 目安</h2>
+            <p class="card-subtitle">性別・年齢・身長から健康的な体重の例とBMIバランスを提示します</p>
+          </div>
+          <button type="button" id="copyStandardToPlanBBtn" class="btn btn-primary btn-sm">標準体重をプランBへ反映</button>
+        </div>
+
+        <div class="kpi-card" style="margin-bottom:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <div>
+              <span class="kpi-label" style="display:inline;margin-right:8px;">現在のBMI</span>
+              <strong id="bmiCurrentNum" style="font-size:28px;">22.0</strong>
+              <span id="bmiCategoryBadge" class="badge badge-ok" style="margin-left:8px;">普通体重</span>
+            </div>
+            <div id="bmiHealthyRangeText" class="kpi-sub" style="font-size:13px;"></div>
+          </div>
+          <div class="bmi-gauge-bar" title="低体重(18.5未満) / 普通体重(18.5〜24.9) / 肥満1度(25〜29.9) / 肥満2度以上(30〜)">
+            <div class="bmi-seg-low"></div>
+            <div class="bmi-seg-ok"></div>
+            <div class="bmi-seg-over"></div>
+            <div class="bmi-seg-high"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);">
+            <span>低体重 (&lt;18.5)</span>
+            <span>普通体重 (18.5〜24.9)</span>
+            <span>肥満1度 (25〜29.9)</span>
+            <span>肥満2度〜 (30+)</span>
+          </div>
+        </div>
+
+        <div id="bodyAValuesGrid" class="grid-3"></div>
+      </div>
+
+      <!-- モードB：目標体型プラン -->
+      <div id="bodySupportModeB" class="card" style="display:none;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">B：目標体型プラン</h2>
+            <p class="card-subtitle">目指す体型と目標体重から、1日の食事目安とおすすめ運動量を提案します</p>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:16px;">
+          <div class="form-field">
+            <label class="form-label" for="goalTypeSelect">目標タイプ</label>
+            <select id="goalTypeSelect" class="select">
+              <option value="lose_weight">減量（脂肪を落とす）</option>
+              <option value="tone_up">引き締め（体脂肪減・体型キープ）</option>
+              <option value="muscle_gain">筋力アップ（筋肉を増やす）</option>
+              <option value="maintain">健康維持（現状キープ）</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="goalTargetWeight">目標体重 (kg)</label>
+            <input type="number" id="goalTargetWeight" class="input" min="30" max="200" step="0.5">
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="goalWeeksSelect">達成目安期間</label>
+            <select id="goalWeeksSelect" class="select">
+              <option value="4">4週間（約1ヶ月）</option>
+              <option value="8">8週間（約2ヶ月）</option>
+              <option value="12">12週間（約3ヶ月）</option>
+              <option value="24">24週間（約6ヶ月）</option>
+            </select>
+          </div>
+          <div class="form-field full">
+            <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;">
+              <input type="checkbox" id="goalApplyCheckbox">
+              この目標プランの食事・運動目安をダッシュボードの評価基準に適用する
+            </label>
+          </div>
+        </div>
+
+        <div id="bodyBPlanResult"></div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- 5. データ管理（JSON / CSV / サンプル・リセット） -->
+    <!-- ================================================================ -->
+    <section id="panel-data" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">エクスポート（バックアップ書き出し）</h2>
+              <p class="card-subtitle">ブラウザの localStorage データをファイルとして保存できます</p>
+            </div>
+          </div>
+          <p id="dataCountSummary" style="font-size:13px;margin-top:0;"></p>
+          <div class="btn-group">
+            <button type="button" id="exportJsonBtn" class="btn btn-primary">JSON で書き出す（写真・設定含む）</button>
+            <button type="button" id="exportCsvBtn" class="btn btn-outline">CSV で書き出す（Excel対応）</button>
+          </div>
+          <p class="form-hint" style="margin-top:10px;">
+            ※ JSON形式は写真やプロフィール・目標設定も含めて完全復元できます。CSV形式は表計算ソフトでの確認や一覧管理に便利です。
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">インポート（データ復元・追加）</h2>
+              <p class="card-subtitle">書き出した JSON / CSV ファイルを読み込みます</p>
+            </div>
+          </div>
+          <div class="stack">
+            <div>
+              <label class="form-label" for="importJsonInput">JSONバックアップから復元（上書き）</label>
+              <input type="file" id="importJsonInput" accept=".json,application/json" class="input" style="margin-top:4px;">
+            </div>
+            <div>
+              <label class="form-label" for="importCsvInput">CSVファイルから記録を追加インポート</label>
+              <input type="file" id="importCsvInput" accept=".csv,text/csv" class="input" style="margin-top:4px;">
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="grid-column:1 / -1;">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">サンプルデータ管理・リセット</h2>
+              <p class="card-subtitle">動作確認用にいつでも初期サンプルへ戻したり、白紙にリセットしたりできます</p>
+            </div>
+          </div>
+          <div class="btn-group">
+            <button type="button" id="reloadSampleBtn" class="btn btn-outline">サンプルデータを再投入する</button>
+            <button type="button" id="resetAllBtn" class="btn btn-danger-outline">全記録をリセット（空にする）</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
